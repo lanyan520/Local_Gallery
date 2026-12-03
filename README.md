@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/e63a61f9-25ef-445e-b0c4-7ea8616d8de2
+
 # 本地图库 · Local Gallery
 
 > 把电脑里那堆图片文件夹，变成一个能搜、能分类、能顺手改图的瀑布流图库。
