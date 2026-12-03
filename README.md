@@ -1,13 +1,12 @@
-
-
-https://github.com/user-attachments/assets/e63a61f9-25ef-445e-b0c4-7ea8616d8de2
-
 # 本地图库 · Local Gallery
 
 > 把电脑里那堆图片文件夹，变成一个能搜、能分类、能顺手改图的瀑布流图库。
 > **文件夹结构就是分类结构** —— 不导入数据库、不搬走文件，删掉这个程序你的图还是原样躺在硬盘里。
 
-macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 · 3 万张图秒开
+![macOS 12+](https://img.shields.io/badge/macOS-12%2B-000000?logo=apple&logoColor=white)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![零第三方依赖](https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-2ea44f)
+![MIT](https://img.shields.io/badge/License-MIT-4c8eda)
 
 [► 使用演示](#-使用演示) · [快速开始](#-快速开始三步) · [使用手册](docs/使用手册.md) · [常见问题](#-常见问题)
 
@@ -16,21 +15,22 @@ macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 
 ## 🎬 使用演示
 
 <p align="center">
-  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4">
-    <img src="docs/poster.jpg" width="880" alt="本地图库界面演示，点击播放 39 秒视频">
+  <a href="https://github.com/user-attachments/assets/e63a61f9-25ef-445e-b0c4-7ea8616d8de2">
+    <img src="docs/poster.jpg" width="900" alt="本地图库界面 · 点击播放 39 秒演示">
   </a>
-  <br>
-  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4"><b>▶ 播放演示（39 秒）</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/lanyan520/Local_Gallery/raw/main/guide.mp4">下载 guide.mp4（2.5 MB）</a>
-  <br>
-  <sub>建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴</sub>
 </p>
 
-<!-- 想要页面内直接播放（原生播放器）：在 GitHub 网页编辑器里把 guide.mp4 拖到这一行下面，
-     GitHub 会自动插入 https://github.com/user-attachments/assets/... 并在 README 里渲染播放器。 -->
-
-> 视频 2.5 MB，直接躺在仓库里（`guide.mp4`），clone 后本地双击也能看。
+<p align="center">
+  <b><a href="https://github.com/user-attachments/assets/e63a61f9-25ef-445e-b0c4-7ea8616d8de2">▶ 播放演示（39 秒）</a></b>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/lanyan520/Local_Gallery/raw/main/guide.mp4">⬇ 下载 guide.mp4（2.5 MB）</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4">在仓库里看</a>
+  <br>
+  <sub>建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴</sub>
+  <br>
+  <sub>GitHub 不支持在 README 里内嵌播放器：点封面会在新标签页打开原生播放器，也可以直接下载 2.5 MB 文件离线看。</sub>
+</p>
 
 ---
 
