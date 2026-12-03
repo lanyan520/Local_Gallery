@@ -40,6 +40,7 @@ import socket
 import sqlite3
 import struct
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.request
@@ -49,9 +50,18 @@ ROOT = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------- 常量
 
-CHROME_BIN = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-CHROME_SRC = Path.home() / "Library/Application Support/Google/Chrome"
-CHROME_PROFILE = "/tmp/dy_gallery_profile"
+# Chrome 位置与用户数据目录在 macOS / Windows 上完全不同，交给兼容层判断
+try:
+    from platform_compat import find_chrome, IS_WIN
+except Exception:                                   # 单独运行本文件时兜底
+    import sys as _sys
+    IS_WIN = _sys.platform == "win32"
+    find_chrome = lambda: None
+
+CHROME_BIN = find_chrome() or ""
+CHROME_SRC = (Path(os.environ.get("LOCALAPPDATA", "")) / "Google/Chrome/User Data") if IS_WIN \
+    else (Path.home() / "Library/Application Support/Google/Chrome")
+CHROME_PROFILE = str(Path(tempfile.gettempdir()) / "dy_gallery_profile")
 CDP_PORT = 9333
 
 DB_PATH = ROOT / "data" / "douyin" / "douyin.db"

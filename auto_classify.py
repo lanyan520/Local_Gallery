@@ -23,7 +23,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 import threading
 import time
 import traceback
@@ -135,19 +134,12 @@ def _purge_duplicates(rows):
     """
     if not rows:
         return
-    trash = "/usr/bin/trash"
-    todo = [r["path"] for r in rows]
-    failed = []
-    if Path(trash).exists():
-        for i in range(0, len(todo), 100):
-            batch = todo[i:i + 100]
-            try:
-                p = subprocess.run([trash] + batch, capture_output=True, timeout=120)
-                if p.returncode != 0:
-                    failed.extend(batch)
-            except Exception:
-                failed.extend(batch)
-    else:
+    todo = [str(r["path"]) for r in rows]
+    # macOS 用 /usr/bin/trash，Windows 用回收站（Shell.Application），都失败才硬删
+    try:
+        import platform_compat as compat
+        failed = compat.trash_paths(todo)
+    except Exception:
         failed = todo
 
     for path in failed:

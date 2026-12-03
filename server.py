@@ -9,7 +9,8 @@
 - 珍藏馆：二级分类由「收藏」操作动态生成，目录 = 图片根目录/珍藏馆/<动态二级>/
 - 其余一级：二级名单来自 catalog.json；目录中出现但名单外的二级也会显示
 
-零 pip 依赖：缩略图用 macOS 自带 sips 生成并缓存；HEIC 原图自动转 JPEG。
+零 pip 依赖：缩略图用系统自带能力生成并缓存（macOS 的 sips / Windows 的 PowerShell），
+HEIC 原图自动转 JPEG。跨平台差异全部收在 platform_compat.py 里。
 """
 import base64
 import hashlib
@@ -22,7 +23,6 @@ import socket
 import sqlite3
 import struct
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -34,6 +34,7 @@ from pathlib import Path
 from indexer import index, image_size, DB_PATH
 import douyin_sync
 import auto_classify
+import platform_compat as compat   # macOS 走 sips/osascript，Windows 走 PowerShell
 
 # 并发上传需要保护的共享状态：
 # - _cfg_lock：catalog.json 的读改写（多个请求同时新增二级分类会互相覆盖）
@@ -84,53 +85,20 @@ _PICK_LOCK = threading.Lock()   # 系统「选择文件夹」面板同一时刻�
 
 
 # AppleScript：弹原生目录选择框。argv[1] 是起始目录。
-# 用 on run argv 而不是把路径拼进脚本字符串 —— 路径里有引号/反斜杠也不会炸。
-_PICK_SCRIPT = '''
-on run argv
-  set startPath to item 1 of argv
-  try
-    tell application "System Events" to activate
-  end try
-  try
-    set p to POSIX path of (choose folder with prompt "选择图片目录" default location (POSIX file startPath))
-  on error errMsg number errNum
-    if errNum is -128 then return "__CANCELLED__"
-    return "__ERROR__:" & errMsg
-  end try
-  return p
-end run
-'''
+# 目录选择面板的实现已经挪到 platform_compat（macOS osascript / Windows FolderBrowserDialog）
 
 
 def _pick_folder(start):
     """调系统原生目录选择面板。返回 (path|None, cancelled, error)。
 
     这会阻塞到用户选完/取消为止 —— 每个请求本来就在自己的线程里，不影响别的接口。
+    具体实现见 platform_compat：macOS 用 osascript，Windows 用 FolderBrowserDialog。
     """
-    if sys.platform != "darwin":
-        return None, False, "当前系统不支持原生目录选择"
-    try:
-        r = subprocess.run(
-            ["osascript", "-e", _PICK_SCRIPT, start],
-            capture_output=True, text=True, timeout=600,
-        )
-    except subprocess.TimeoutExpired:
-        return None, False, "选择超时（10 分钟无操作）"
-    except FileNotFoundError:
-        return None, False, "系统里找不到 osascript"
-    out = (r.stdout or "").strip()
-    err = (r.stderr or "").strip()
-    if out == "__CANCELLED__":
-        return None, True, ""
-    if out.startswith("__ERROR__:"):
-        return None, False, out.split(":", 1)[1] or err
-    # 进程被信号杀掉（面板被强关 / 用户直接关窗口）：当作用户取消，别报错打扰
-    if not out and r.returncode is not None and r.returncode < 0:
-        return None, True, ""
-    if not out:
-        return None, False, err or "未能取得目录"
-    # choose folder 返回的 POSIX path 末尾带 "/"，根目录要保留
-    return (out.rstrip("/") or "/"), False, ""
+    path, cancelled, err = compat.pick_folder(start)
+    if path:
+        # choose folder 返回的 POSIX path 末尾带 "/"，根目录要保留
+        return (path.rstrip("/") or "/"), False, ""
+    return None, cancelled, err
 
 
 def _resolve_image_root(v):
@@ -485,8 +453,12 @@ def _chrome_cookie_dbs():
 
 def sync_douyin_cookie():
     """直接读 Chrome 的 Cookies 数据库并解密，取抖音域的 cookie 拼成请求头。"""
-    if sys.platform != "darwin":
-        raise RuntimeError("只有 macOS 支持读取本机 Chrome 的 Cookie")
+    if not compat.IS_MAC:
+        # macOS 的 Chrome 用钥匙串加密，Windows 是 DPAPI + AES-GCM，需要另一套解密实现。
+        # 这里明确告诉前端走浏览器兜底（douyin_sync.ensure_browser），而不是静默失败。
+        raise RuntimeError(
+            f"{compat.platform_name()} 上暂不支持直接解密 Chrome Cookie，"
+            "已改用浏览器兜底同步（会真实拉起一个 Chrome 窗口）")
     aes_key = _cookie_aes_key()
     dbs = _chrome_cookie_dbs()
     if not dbs:
@@ -741,34 +713,8 @@ def _migrate_thumb_cache(pairs):
 
 
 def probe_sizes(paths):
-    """用 sips 批量取图片宽高。"""
-    out = {}
-    for i in range(0, len(paths), 40):
-        chunk = paths[i:i + 40]
-        try:
-            r = subprocess.run(
-                ["sips", "-g", "pixelWidth", "-g", "pixelHeight", *[str(p) for p in chunk]],
-                capture_output=True, text=True, timeout=90,
-            )
-            cur, w, h = None, 0, 0
-            for line in r.stdout.splitlines():
-                s = line.strip()
-                if s.startswith("/"):
-                    if cur and w and h:
-                        out[cur] = (w, h)
-                    cur, w, h = s, 0, 0
-                else:
-                    m = re.match(r"pixelWidth:\s*(\d+)", s)
-                    if m:
-                        w = int(m.group(1))
-                    m = re.match(r"pixelHeight:\s*(\d+)", s)
-                    if m:
-                        h = int(m.group(1))
-            if cur and w and h:
-                out[cur] = (w, h)
-        except Exception as e:
-            print(f"[警告] sips 探测尺寸失败: {e}", flush=True)
-    return out
+    """批量取图片宽高。macOS 用 sips 批量探测，Windows 用纯 Python 读文件头。"""
+    return compat.probe_sizes(paths)
 
 
 def read_prompt(img_path: Path) -> str:
@@ -898,11 +844,8 @@ def ensure_thumb(eid, src, width=0):
         if not width:
             width = probe_sizes([src]).get(str(src.resolve()), (0, 0))[0]
         quality = int(_cfg.get("thumb_quality", 90))
-        cmd = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(quality)]
-        if width > target_w:
-            cmd += ["--resampleWidth", str(target_w)]
-        cmd += ["--out", str(tmp), str(src)]
-        subprocess.run(cmd, capture_output=True, timeout=90, check=True)
+        if not compat.make_thumb(src, tmp, target_w, quality, src_w=width):
+            raise RuntimeError("缩略图生成失败")
         tmp.replace(dest)
         return dest
     except Exception as e:
@@ -1106,11 +1049,8 @@ class Handler(BaseHTTPRequestHandler):
                 dest = origin_cache_path(eid, src, ".jpg")
                 if not dest.exists():
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    try:
-                        subprocess.run(["sips", "-s", "format", "jpeg", "--out", str(dest), str(src)],
-                                       capture_output=True, timeout=120, check=True)
-                    except Exception as e:
-                        print(f"[警告] HEIC 转换失败 {src}: {e}", flush=True)
+                    if not compat.to_jpeg(src, dest):
+                        print(f"[警告] HEIC 转换失败 {src}", flush=True)
                         return self._json(500, {"ok": False, "error": "heic convert failed"})
                 return self._send(200, dest.read_bytes(), "image/jpeg", cache=True)
             ctype = MIME_OVERRIDE.get(ext) or mimetypes.guess_type(src.name)[0] or "application/octet-stream"
@@ -1685,10 +1625,8 @@ class Handler(BaseHTTPRequestHandler):
                         )
                         try:
                             tmp.write_bytes(raw)
-                            subprocess.run(
-                                ["sips", "-s", "format", "png", "--out", str(dest), str(tmp)],
-                                capture_output=True, timeout=120, check=True,
-                            )
+                            if not compat.to_png(tmp, dest):
+                                raise RuntimeError("to_png 返回失败")
                         except Exception as e:
                             print(f"[警告] PNG 转换失败，写入原始字节 {name}: {e}", flush=True)
                             dest.write_bytes(raw)
@@ -1761,10 +1699,8 @@ class Handler(BaseHTTPRequestHandler):
                     )
                     try:
                         tmp.write_bytes(raw)
-                        subprocess.run(
-                            ["sips", "-s", "format", "png", "--out", str(dest), str(tmp)],
-                            capture_output=True, timeout=120, check=True,
-                        )
+                        if not compat.to_png(tmp, dest):
+                            raise RuntimeError("to_png 返回失败")
                     except Exception as e:
                         print(f"[警告] PNG 转换失败，写入原始字节 {name}: {e}", flush=True)
                         dest.write_bytes(raw)
@@ -1866,9 +1802,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"ok": False, "error": str(e)})
 
         if parsed.path == "/api/copy_image":
-            # 把图片文件写进 macOS 系统剪贴板（«class furl» 文件引用），
-            # Finder / 微信 / 邮件里 Cmd+V 就能粘贴出文件。
-            # 浏览器的 Clipboard API 只能写图片数据、写不了「文件引用」，所以走后端 osascript。
+            # 把图片「文件引用」写进系统剪贴板，Finder / 资源管理器 / 微信里
+            # Cmd+V（Windows 是 Ctrl+V）就能粘贴出文件本身。
+            # 浏览器的 Clipboard API 只能写图片数据、写不了「文件引用」，所以走后端：
+            # macOS 用 osascript 的 «class furl»，Windows 用 PowerShell 的 Set-Clipboard -Path。
             try:
                 d = self._body_json()
                 ids = d.get("ids") or ([d["id"]] if d.get("id") else [])
@@ -1879,18 +1816,9 @@ class Handler(BaseHTTPRequestHandler):
                         paths.append(str(src))
                 if not paths:
                     return self._json(200, {"ok": False, "error": "找不到对应文件"})
-
-                def aq(s):
-                    return s.replace("\\", "\\\\").replace('"', '\\"')
-                if len(paths) == 1:
-                    target = f'(POSIX file "{aq(paths[0])}")'
-                else:
-                    target = "{" + ", ".join(f'(POSIX file "{aq(p)}")' for p in paths) + "}"
-                r = subprocess.run(["osascript", "-e", f"set the clipboard to {target}"],
-                                   capture_output=True, text=True, timeout=10)
-                if r.returncode != 0:
-                    return self._json(200, {"ok": False,
-                                            "error": (r.stderr or "写入剪贴板失败").strip()})
+                ok, err = compat.copy_file_refs(paths)
+                if not ok:
+                    return self._json(200, {"ok": False, "error": err or "写入剪贴板失败"})
                 return self._json(200, {"ok": True, "count": len(paths)})
             except Exception as e:
                 return self._json(200, {"ok": False, "error": str(e)})
@@ -1916,14 +1844,9 @@ class Handler(BaseHTTPRequestHandler):
                 f = slot / "mask_clip.png"
                 f.write_bytes(raw)
 
-                def aq(s):
-                    return str(s).replace("\\", "\\\\").replace('"', '\\"')
-                script = f'set the clipboard to (read (POSIX file "{aq(f)}") as «class PNGf»)'
-                r = subprocess.run(["osascript", "-e", script],
-                                   capture_output=True, text=True, timeout=15)
-                if r.returncode != 0:
-                    return self._json(200, {"ok": False,
-                                            "error": (r.stderr or "写入剪贴板失败").strip()})
+                ok, err = compat.copy_png_file(f)
+                if not ok:
+                    return self._json(200, {"ok": False, "error": err or "写入剪贴板失败"})
                 return self._json(200, {"ok": True, "bytes": len(raw)})
             except Exception as e:
                 return self._json(200, {"ok": False, "error": str(e)})

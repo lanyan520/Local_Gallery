@@ -4,6 +4,7 @@
 > **文件夹结构就是分类结构** —— 不导入数据库、不搬走文件，删掉这个程序你的图还是原样躺在硬盘里。
 
 ![macOS 12+](https://img.shields.io/badge/macOS-12%2B-000000?logo=apple&logoColor=white)
+![Windows 10+](https://img.shields.io/badge/Windows-10%2B-0078D6?logo=windows&logoColor=white)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![零第三方依赖](https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-2ea44f)
 ![MIT](https://img.shields.io/badge/License-MIT-4c8eda)
@@ -51,24 +52,74 @@
 
 ---
 
-## 🚀 快速开始（三步）
+## 🖥 平台支持
 
-**环境要求**：macOS 12+、Python 3.10+（系统自带或 [python.org](https://www.python.org/) 安装版都行）、Google Chrome（只有抖音同步需要）
+| 能力 | macOS 12+ | Windows 10+ |
+|---|:---:|:---:|
+| 瀑布流 / 搜索 / 分类 / 收藏 | ✅ | ✅ |
+| 上传入档（非 PNG 自动转 PNG） | ✅ | ✅ |
+| 一键复制图片（粘贴出**文件**） | ✅ | ✅ |
+| 遮罩编辑 + 复制合成图 | ✅ | ✅ |
+| 原生「选择图片目录」 | ✅ | ✅ |
+| 自动分类 / 删除进废纸篓 | ✅ | ✅ |
+| 抖音同步 | ✅ 直接读 Chrome 登录态 | ⚠️ 走浏览器兜底 |
+
+两个平台都**不需要 `pip install`**，全部调用系统自带能力：
+
+| 底层能力 | macOS | Windows |
+|---|---|---|
+| 缩略图 / 格式转换 | 系统自带 `sips` | 系统自带 PowerShell + `System.Drawing` |
+| 读写剪贴板 | `osascript` | PowerShell `Set-Clipboard` |
+| 读图片宽高 | `sips -g` | 纯 Python 读文件头（零子进程） |
+
+平台差异全部收敛在 **`platform_compat.py`** 一个文件里，主逻辑不区分系统。
+
+---
+
+## 🚀 快速开始
+
+**环境要求**：macOS 12+ 或 Windows 10+（64 位）、Python 3.10+、Google Chrome（只有抖音同步需要）
 
 ```bash
 git clone https://github.com/lanyan520/Local_Gallery.git
 cd Local_Gallery
-
-# 1) 按 catalog.json 建出分类空目录（首次必做，否则导航是空的）
-python3 scripts/init_folders.py
-
-# 2) 启动（默认 http://127.0.0.1:8791）
-python3 server.py
 ```
 
-浏览器打开 <http://127.0.0.1:8791> 就能用了。
+**第 1 步：建分类空目录**（首次必做，否则导航是空的）
 
-也可以直接跑 `./start.sh`（会顺带打开浏览器）；想换端口改 `config.json` 里的 `port`。
+```bash
+python3 scripts/init_folders.py      # macOS / Linux
+```
+
+```bat
+py -3 scripts\init_folders.py        # Windows（cmd 或 PowerShell）
+```
+
+**第 2 步：启动**
+
+```bash
+python3 server.py                    # macOS / Linux
+```
+
+```bat
+py -3 server.py                      # Windows
+```
+
+看到下面这行就成功了，浏览器打开 <http://127.0.0.1:8791>：
+
+```
+Local Gallery  →  http://127.0.0.1:8791
+图片根目录      → /path/to/Local_Gallery/images
+```
+
+也可以直接跑启动脚本，它会检查环境、按需建目录、自动打开浏览器：
+
+| 系统 | 启动方式 |
+|---|---|
+| macOS | 终端执行 `./start.sh` |
+| Windows | 双击 `start.bat` |
+
+想换端口改 `config.json` 里的 `port`。
 
 ---
 
@@ -77,14 +128,16 @@ python3 server.py
 ```
 local-gallery/
 ├── server.py            HTTP 服务 + 全部接口（仅标准库）
-├── indexer.py           目录扫描 / SQLite 索引 / 缩略图（调 macOS 自带 sips）
+├── indexer.py           目录扫描 / SQLite 索引 / 读图片尺寸
 ├── douyin_sync.py       抖音关注列表同步与无水印原图下载（CDP 驱动本机 Chrome）
 ├── auto_classify.py     按文件名把新图归到对应分类
 ├── app.js               前端主逻辑（瀑布流、导航、上传、收藏…）
 ├── mask_editor.js       遮罩涂抹编辑器（独立模块，可单独停用）
+├── platform_compat.py   平台兼容层：macOS 走 sips/osascript，Windows 走 PowerShell
 ├── styles.css / index.html
 ├── catalog.json         分类名单：一级 → 二级/三级 的完整角色清单（可自由增删）
 ├── config.json          图片根目录、端口、缩略图尺寸
+├── start.sh / start.bat 启动脚本（macOS / Windows）
 ├── scripts/
 │   └── init_folders.py  按 catalog.json 批量建目录
 ├── data/
@@ -114,7 +167,7 @@ images/
 
 - **不复制、不移动你的文件。** 除了「上传」和「删除」，程序只在原位置读图；索引数据库（`.cache/gallery.db`）删了会自动重建。
 - **删分类 = 删目录。** 因为目录就是分类，所以「删除分类」会连带删掉里面的图片，界面里有明确警告。
-- **缩略图靠 macOS 的 `sips`。** 这是本项目目前唯一的平台绑定；Linux / Windows 需要自己替换缩略图生成逻辑（`indexer.py` 里的 `_make_thumb`）。
+- **缩略图不引第三方库。** macOS 调系统 `sips`，Windows 调 PowerShell 的 `System.Drawing`，Linux 上若装了 Pillow 会自动使用；三者都失败就降级加载原图，不会报错。
 - **抖音同步必须有界面浏览器。** 抖音对非浏览器直连一律 403，且 headless Chrome 会跳验证码中间页，所以同步时会真实拉起一个 Chrome 窗口，跑完自动关。
 
 ---
@@ -132,6 +185,8 @@ images/
 
 **Q：抖音同步提示 403 / 验证码？**
 先在 Chrome 里正常登录抖音（登录态会被读取），同步时不要动弹出的那个 Chrome 窗口。频繁操作会触发风控，隔一会儿再试。
+
+**Q：Windows 上能用到什么程度？** 除了抖音同步的「自动抓登录态」（只做了 macOS 钥匙串解密），其余功能两边完全一致：瀑布流、上传、遮罩、复制、自动分类、选目录都能用。Windows 点同步会走浏览器兜底，真实拉起一个 Chrome 窗口。
 
 **Q：能只用图库、不要抖音功能吗？**
 可以。不点抖音按钮就不会联网，其他功能全在本机跑。
