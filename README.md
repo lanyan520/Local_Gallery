@@ -12,12 +12,18 @@ macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 
 ## 🎬 使用演示
 
 <p align="center">
-  <a href="https://github.com/lanyan520/Local_Gallery/releases/download/v1.0.0/guide.mp4"><b>▶ 点击播放在线演示（guide.mp4 · 39 秒）</b></a><br>
+  <a href="https://media.githubusercontent.com/media/lanyan520/Local_Gallery/main/guide.mp4">
+    <img src="docs/poster.jpg" width="880" alt="本地图库界面演示，点击播放 39 秒视频">
+  </a>
+  <br>
+  <a href="https://media.githubusercontent.com/media/lanyan520/Local_Gallery/main/guide.mp4"><b>▶ 点封面在线播放（39 秒 · 2.5 MB）</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4">下载 guide.mp4</a>
+  <br>
   <sub>建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴</sub>
 </p>
 
-> 演示视频 71 MB，放在 [Releases](https://github.com/lanyan520/Local_Gallery/releases) 里，**不占仓库体积** —— 仓库本身不到 1 MB，clone 很快。
-> 下载后本地双击也能播放；视频内容：建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴。
+> 视频 2.5 MB，直接躺在仓库里（`guide.mp4`），clone 后本地双击也能看。
 
 ---
 
