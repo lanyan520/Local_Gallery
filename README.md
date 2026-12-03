@@ -12,16 +12,19 @@ macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 
 ## 🎬 使用演示
 
 <p align="center">
-  <a href="https://media.githubusercontent.com/media/lanyan520/Local_Gallery/main/guide.mp4">
+  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4">
     <img src="docs/poster.jpg" width="880" alt="本地图库界面演示，点击播放 39 秒视频">
   </a>
   <br>
-  <a href="https://media.githubusercontent.com/media/lanyan520/Local_Gallery/main/guide.mp4"><b>▶ 点封面在线播放（39 秒 · 2.5 MB）</b></a>
+  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4"><b>▶ 播放演示（39 秒）</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/lanyan520/Local_Gallery/blob/main/guide.mp4">下载 guide.mp4</a>
+  <a href="https://github.com/lanyan520/Local_Gallery/raw/main/guide.mp4">下载 guide.mp4（2.5 MB）</a>
   <br>
   <sub>建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴</sub>
 </p>
+
+<!-- 想要页面内直接播放（原生播放器）：在 GitHub 网页编辑器里把 guide.mp4 拖到这一行下面，
+     GitHub 会自动插入 https://github.com/user-attachments/assets/... 并在 README 里渲染播放器。 -->
 
 > 视频 2.5 MB，直接躺在仓库里（`guide.mp4`），clone 后本地双击也能看。
 
