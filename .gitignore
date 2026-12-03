@@ -1,0 +1,26 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+
+# 图片资料：仓库里只留空目录占位，图片本身不进版本库
+images/*
+!images/.gitkeep
+douyin_images/
+
+# 索引与缓存（会自动重建，不要提交）
+*.db
+.cache/
+.backup/
+
+# 个人凭据与用户数据
+douyin.json
+favorites.json
+data/douyin/
+data/auto_classify_moved.json
+
+# 运行日志
+*.log

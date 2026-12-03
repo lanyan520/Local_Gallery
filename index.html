@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地图库 · Local Gallery</title>
+<link rel="stylesheet" href="/styles.css?v=20261204-01">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">▦</div>
+      <div>
+        <div class="brand-name">本地图库</div>
+        <div class="brand-sub">LOCAL GALLERY</div>
+      </div>
+    </div>
+
+    <div class="root-box" title="点击切换图片根目录">
+      <div class="root-top">
+        <span class="root-label">图片目录</span>
+        <button class="root-change" id="btnRoot">切换</button>
+      </div>
+      <div class="root-path" id="rootPath">读取中…</div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="search" id="search" placeholder="搜索文件名 / 分类 / 角色 / 提示词" autocomplete="off">
+    </div>
+
+    <nav class="nav" id="nav"></nav>
+
+    <div class="side-foot">
+      <span id="sideTotal">0</span> 张图片 · <span id="sideCats">0</span> 个一级分类
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <div class="head-left">
+        <div class="crumb" id="crumb">全部图片</div>
+        <div class="title-row">
+          <h1 id="title">全部图片</h1>
+          <span class="badge" id="countBadge">0</span>
+        </div>
+      </div>
+      <div class="tools">
+        <label class="tool" id="hoverWrap">卡片效果
+          <select id="cardHover" title="卡片悬停效果">
+            <option value="a">柔和</option>
+            <option value="b">明显</option>
+            <option value="c" selected>强浮起</option>
+          </select>
+        </label>
+        <label class="tool" id="sortWrap">排序
+          <select id="sort">
+            <option value="mtime">最近修改</option>
+            <option value="name">文件名</option>
+            <option value="size">文件大小</option>
+          </select>
+        </label>
+        <button class="btn btn-icon" id="btnUploadNav" title="上传图片">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button class="btn btn-icon" id="btnRefresh" title="重新扫描目录">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+        </button>
+        <button class="btn btn-icon" id="btnDouyin" title="抖音配置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V4.5l10-2v13"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
+        </button>
+        <button class="btn btn-icon" id="btnSettings" title="分类设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="content" id="content">
+      <!-- 瀑布流视图 -->
+      <div id="galleryView">
+        <div class="waterfall" id="gallery"></div>
+        <div class="empty" id="empty" hidden>
+          <div class="empty-icon">▤</div>
+          <div class="empty-title">这里还没有图片</div>
+          <div class="empty-desc">选择左侧「上传图片」添加，或按「图片目录/一级分类/二级角色/图片」的结构放入图片后点右上角刷新。</div>
+        </div>
+        <div class="loading" id="loading" hidden>加载中…</div>
+      </div>
+
+      <!-- 上传视图 -->
+      <div class="upload-view" id="uploadView" hidden>
+        <div class="upload-card">
+          <div class="upload-head">
+            <div class="upload-head-icon">⇧</div>
+            <div>
+              <h2>上传图片</h2>
+              <p>选择分类、填写提示词，图片会保存到对应的本地目录</p>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">一级分类 <span>*</span></label>
+            <select id="upCat" class="form-input"></select>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">二级分类</label>
+            <input id="upSub" class="form-input" list="subList" placeholder="可留空（默认未分组），也可直接输入新的二级分类名称" autocomplete="off">
+            <datalist id="subList"></datalist>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">提示词</label>
+            <textarea id="upPrompt" class="form-input" rows="4" placeholder="输入提示词，将与图片一起保存到 <图片名>.prompt.txt"></textarea>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">选择图片 <span>*</span></label>
+            <label class="dropzone" id="dropzone">
+              <input type="file" id="upFiles" multiple accept="image/*" hidden>
+              <div class="drop-icon">＋</div>
+              <div class="drop-text">点击选择图片（可多选），或拖放到这里</div>
+              <div class="drop-names" id="fileNames"></div>
+            </label>
+            <div class="preview-grid" id="previewGrid" hidden></div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn-primary" id="btnUpload">保存到本地目录</button>
+            <span class="upload-msg" id="uploadMsg"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 分类设置弹窗 -->
+<div class="cat-mask" id="catMask" hidden>
+  <div class="cat-modal">
+    <div class="cat-head">
+      <div>
+        <h2>分类设置</h2>
+        <p>文件夹就是分类，层级不限。点选左列任一分类，右列就是它的整棵子树；点某一行再按「＋ / 添加」即在它下面新建下一级。新增和排序不会重载图片，重命名会同步目录、索引与收藏路径。</p>
+      </div>
+      <button class="lightbox-close" id="catClose" title="关闭">×</button>
+    </div>
+    <div class="cat-body">
+      <div class="cat-col">
+        <div class="cat-col-title">一级分类 <span>拖动 ⠿ 或点 ↑↓ 排序</span></div>
+        <div class="cat-list" id="catLevel1"></div>
+        <div class="cat-add-row">
+          <input class="form-input" id="catNewL1" placeholder="新一级分类名" autocomplete="off">
+          <button class="btn" id="catAddL1">＋ 添加</button>
+        </div>
+      </div>
+      <div class="cat-col cat-col-sub">
+        <div class="cat-col-title">子分类 <span id="catL2Hint">选择左侧一级分类</span></div>
+        <div class="cat-list" id="catLevel2"></div>
+        <div class="cat-add-row">
+          <input class="form-input" id="catNewL2" placeholder="新分类名" autocomplete="off">
+          <button class="btn" id="catAddL2">＋ 添加下一级</button>
+        </div>
+      </div>
+    </div>
+    <div class="cat-foot">
+      <span class="cat-msg" id="catMsg"></span>
+      <button class="btn" id="catCancel">取消</button>
+      <button class="btn-primary" id="catSave">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 原图查看弹窗 -->
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox-bar">
+    <span class="lightbox-name" id="lightboxName"></span>
+    <button class="lightbox-close" id="lightboxClose" title="关闭">×</button>
+  </div>
+  <div class="lightbox-stage" id="lightboxStage">
+    <img id="lightboxImg" alt="原图">
+  </div>
+</div>
+
+<!-- 分类右键菜单（替代系统菜单） -->
+<div class="ctx-menu" id="ctxMenu" hidden>
+  <div class="ctx-head" id="ctxHead"></div>
+  <button class="ctx-item" data-act="newL1"><span class="ctx-ico">＋</span>新建一级分类</button>
+  <button class="ctx-item" data-act="rename"><span class="ctx-ico">✎</span>重命名</button>
+  <button class="ctx-item danger" data-act="delete"><span class="ctx-ico">×</span>删除分类</button>
+  <div class="ctx-tip" id="ctxTip" hidden>系统分类，不可重命名 / 删除</div>
+</div>
+
+<!-- 通用输入 / 确认弹窗：替代 window.prompt 与 window.confirm -->
+<div class="ui-mask" id="uiMask" hidden>
+  <div class="ui-modal">
+    <h3 class="ui-title" id="uiTitle"></h3>
+    <p class="ui-desc" id="uiDesc"></p>
+    <input class="form-input ui-input" id="uiInput" autocomplete="off" spellcheck="false" hidden>
+    <div class="ui-actions">
+      <button class="btn" id="uiCancel">取消</button>
+      <button class="btn-primary" id="uiOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 抖音参数配置（功能待定，先把账号存档） -->
+<div class="ui-mask" id="dyMask" hidden>
+  <div class="ui-modal dy-modal">
+    <h3 class="ui-title">抖音同步</h3>
+    <div class="ui-desc">两步走：<b>① 同步关注列表</b>把关注的人更新进本地 SQLite，<b>② 更新本地图库</b>再按这份名单去下图文原图（无水印）。第二步只下上次之后的新作品。<br><b>自动分类</b>：按 Coser 下最小分类的名字匹配已下载图片的文件名，命中的移动到对应分类目录。</div>
+
+    <div class="dy-cookie">
+      <span class="dy-label">登录态</span>
+      <div class="dy-cookie-row">
+        <span class="dy-cookie-state" id="dyCookieState">未读取</span>
+        <button type="button" class="dy-refetch" id="dyCookieBtn">重新读取</button>
+      </div>
+    </div>
+
+    <div class="dy-stats">
+      <div class="dy-stat"><b id="dyStatFollows">0</b><span>关注</span></div>
+      <div class="dy-stat"><b id="dyStatWorks">0</b><span>图文作品</span></div>
+      <div class="dy-stat"><b id="dyStatImages">0</b><span>已下载</span></div>
+      <div class="dy-stat"><b id="dyStatSize">0</b><span>占用</span></div>
+    </div>
+
+    <div class="dy-times">
+      <div><span>关注列表</span><em id="dyTimeFollows">—</em></div>
+      <div><span>本地图库</span><em id="dyTimeGallery">—</em></div>
+    </div>
+
+    <div class="dy-prog" id="dyProg" hidden>
+      <div class="dy-prog-head">
+        <span id="dyProgPhase">准备中</span>
+        <span id="dyProgCount"></span>
+      </div>
+      <div class="dy-prog-bar"><i id="dyProgFill"></i></div>
+      <div class="dy-prog-cur" id="dyProgCur"></div>
+    </div>
+
+    <p class="dy-note" id="dyNote"></p>
+    <div class="ui-actions dy-actions">
+      <button class="btn" id="dyClose">关闭</button>
+      <button class="btn" id="dySyncFollows">同步关注列表</button>
+      <button class="btn-primary" id="dySyncGallery">更新本地图库</button>
+      <button class="btn" id="dyAutoClassify">自动分类</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js?v=20261204-01"></script>
+<script src="/mask_editor.js?v=20261204-01"></script>
+</body>
+</html>
