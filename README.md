@@ -11,9 +11,13 @@ macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 
 
 ## 🎬 使用演示
 
-▶ **[点击播放 `guide.mp4`（38 秒，含抖音同步与遮罩涂抹全流程）](guide.mp4)**
+<p align="center">
+  <a href="guide.mp4"><b>▶ 点击播放完整演示（guide.mp4 · 39 秒）</b></a><br>
+  <sub>建分类 → 上传图片 → 抖音同步下载 → 自动分类 → 遮罩涂抹 → 复制粘贴</sub>
+</p>
 
-> 在 GitHub 网页里点开可以直接播放；`git clone` 之后双击本地文件同样能看。
+> 演示视频就在仓库根目录：`guide.mp4`。GitHub 网页里点开直接播放，`git clone` 后双击本地文件同样能看。
+> 仓库体积约 75 MB，基本都是这个视频；只想要代码可以 `git clone --depth 1` 或直接下 ZIP。
 
 ---
 
