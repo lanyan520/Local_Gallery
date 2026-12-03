@@ -32,7 +32,7 @@ if lsof -ti tcp:"$PORT" >/dev/null 2>&1; then
   sleep 1
 fi
 
-if [ ! -d images ] || [ -z "$(ls -A images 2>/dev/null)" ]; then
+if [ ! -d images ] || [ -z "$(ls -A images 2>/dev/null | grep -v '^\.gitkeep$')" ]; then
   echo "提示：images/ 还是空的，先跑一次 python3 scripts/init_folders.py 会有完整分类目录"
 fi
 
