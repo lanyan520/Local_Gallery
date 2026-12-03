@@ -43,8 +43,8 @@ macOS · 零第三方依赖（不用 `pip install`）· 单文件 SQLite 索引 
 **环境要求**：macOS 12+、Python 3.10+（系统自带或 [python.org](https://www.python.org/) 安装版都行）、Google Chrome（只有抖音同步需要）
 
 ```bash
-git clone https://github.com/<你的用户名>/local-gallery.git
-cd local-gallery
+git clone https://github.com/lanyan520/Local_Gallery.git
+cd Local_Gallery
 
 # 1) 按 catalog.json 建出分类空目录（首次必做，否则导航是空的）
 python3 scripts/init_folders.py
