@@ -34,6 +34,7 @@ SRC = ROOT / "douyin_images"
 LOG_PATH = ROOT / ".cache" / "auto_classify.log"
 MANIFEST_PATH = ROOT / "data" / "auto_classify_moved.json"
 ALIAS_PATH = ROOT / "data" / "group_aliases.json"
+NAME_RULES_PATH = ROOT / "data" / "name_rules.json"
 
 
 def _load_aliases() -> dict:
@@ -44,6 +45,103 @@ def _load_aliases() -> dict:
                 for k, v in d.items() if isinstance(v, list)}
     except Exception:
         return {}
+
+
+def _load_name_rules() -> list:
+    """按文件名关键字强制归类的规则（data/name_rules.json）。
+
+    每条规则形如 {"keywords": ["lolita"], "target": "Lolita/未分类"}，
+    命中就不再做角色名/游戏名匹配，直接进 target 目录。
+    每次任务开始都重新读一遍，改完 JSON 不用重启服务。
+    """
+    try:
+        d = json.loads(NAME_RULES_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for r in (d.get("rules") or []):
+        if not isinstance(r, dict):
+            continue
+        target = str(r.get("target") or "").strip().strip("/")
+        if not target:
+            continue
+        kws = r.get("keywords")
+        if not isinstance(kws, list):
+            kws = [r.get("keyword")] if r.get("keyword") else []
+        kws = [str(k).strip() for k in kws if str(k or "").strip()]
+        if not kws:
+            continue
+        out.append({"keywords": kws, "lower": [k.lower() for k in kws], "target": target})
+    return out
+
+
+def _match_name_rule(stem: str, rules: list):
+    """文件名命中哪条命名规则（不区分大小写，子串匹配）。"""
+    low = stem.lower()
+    for r in rules:
+        for k in r["lower"]:
+            if k and k in low:
+                return r
+    return None
+
+
+PROMPT_SUFFIX = ".prompt.txt"
+
+
+def _move_sidecar(src: Path, dest: Path):
+    """图片旁边可能有同名 .prompt.txt，跟着一起搬，不然提示词就丢了。"""
+    try:
+        side = Path(str(src) + PROMPT_SUFFIX)
+        if side.is_file():
+            os.replace(side, Path(str(dest) + PROMPT_SUFFIX))
+    except Exception:
+        _log(f"提示词侧车移动失败 {src}")
+
+
+def _apply_rules_to_gallery(image_root: Path, rules, moved_rows, dedup_rows) -> int:
+    """把命名规则应用到「整个图库」现有的图上（不只是刚下载的）。
+
+    自动分类按钮每次都会走这里，所以规则改完点一下就能全库对齐。
+    和下载目录不同：图库里的图**不删**，目标已有同名文件就跳过并记日志。
+    """
+    if not rules:
+        return 0
+    moved = 0
+    targets = {r["target"] for r in rules}
+    files = [p for p in image_root.rglob("*")
+             if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+    for src in files:
+        try:
+            rel_parent = src.parent.relative_to(image_root).as_posix()
+            # 珍藏馆是按收藏动态生成的视图目录，别动里面的东西
+            if rel_parent.split("/")[0] == "珍藏馆":
+                continue
+            stem = src.stem
+            rule = _match_name_rule(stem, rules)
+            if not rule:
+                continue
+            if rel_parent == rule["target"]:
+                continue                      # 已经在目标目录里了
+            dest_dir = image_root / rule["target"]
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest = dest_dir / src.name
+            if dest.exists():
+                dedup_rows.append({"path": str(src), "already": str(dest),
+                                   "keyword": rule["keywords"][0] + "(图库-跳过)"})
+                continue
+            try:
+                os.replace(src, dest)
+            except OSError:
+                shutil.move(str(src), str(dest))
+            _move_sidecar(src, dest)
+            moved_rows.append({"from": str(src), "to": str(dest),
+                               "keyword": rule["keywords"][0] + "(图库)"})
+            moved += 1
+        except Exception:
+            _log(f"图库命名规则失败 {src}:\n{traceback.format_exc()}")
+    if moved:
+        _log(f"图库命名规则：移动 {moved} 张（目标 {', '.join(sorted(targets))}）")
+    return moved
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic", ".heif", ".avif"}
 
@@ -58,6 +156,7 @@ _state = {
     "skipped": 0,
     "deduped": 0,
     "uncat": 0,
+    "ruled": 0,
     "ambiguous": 0,
     "current": "",
     "message": "",
@@ -175,13 +274,15 @@ def start(image_root: Path, leaves):
     with _lock:
         if _state["running"]:
             return False
+        # 下载目录不存在也允许跑：命名规则要能对整个图库生效，
+        # 这时候只是没有「新下载的图」需要分类而已。
         if not SRC.is_dir():
-            raise RuntimeError(f"抖音图片目录不存在：{SRC}")
+            _log(f"下载目录不存在，跳过新图分类，只应用命名规则：{SRC}")
         leaf_list = [(str(c), str(s)) for c, s in (leaves or []) if s]
         if not leaf_list:
             raise RuntimeError("没有可用的最小分类")
 
-        for k in ("total", "done", "matched", "moved", "skipped", "deduped", "uncat", "ambiguous"):
+        for k in ("total", "done", "matched", "moved", "skipped", "deduped", "uncat", "ruled", "ambiguous"):
             _state[k] = 0
         _state.update({
             "running": True, "phase": "classify", "current": "", "message": "正在扫描图片…",
@@ -198,6 +299,10 @@ def _worker(image_root: Path, leaves):
     moved_rows = []
     dedup_rows = []
     aliases = _load_aliases()
+    name_rules = _load_name_rules()
+    if name_rules:
+        _log("命名规则：" + "；".join(
+            f"{'/'.join(r['keywords'])} → {r['target']}" for r in name_rules))
     try:
         # 长名字优先："胡桃" 和 "土御门胡桃" 同时命中时，归到更精确的那个。
         # 第二关键字是 catalog 里的原始顺序，保证同长度重名（胡桃在多个游戏里都有）结果稳定。
@@ -239,6 +344,33 @@ def _worker(image_root: Path, leaves):
                     continue
 
                 stem = src.stem
+
+                # 命名规则优先级最高：比如「文件名带 lolita → Lolita/未分类」。
+                # 命中就跳过角色名/游戏名匹配，避免同一张图被角色名抢走。
+                rule = _match_name_rule(stem, name_rules)
+                if rule:
+                    dest_dir = image_root / rule["target"]
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    dest = dest_dir / src.name
+                    if dest.exists():
+                        dedup_rows.append({"path": str(src), "already": str(dest),
+                                           "keyword": rule["keywords"][0]})
+                        with _lock:
+                            _state["deduped"] += 1
+                        continue
+                    try:
+                        os.replace(src, dest)
+                    except OSError:
+                        shutil.move(str(src), str(dest))
+                    _move_sidecar(src, dest)
+                    moved_rows.append({"from": str(src), "to": str(dest),
+                                       "keyword": rule["keywords"][0] + "(命名规则)"})
+                    with _lock:
+                        _state["uncat"] += 1
+                        _state["ruled"] += 1
+                        _state["moved"] += 1
+                    continue
+
                 hits = [e for e in entries if _name_hits(stem, e[0])]
                 if not hits:
                     # 角色名没命中 —— 试试只命中了游戏名/别名的：落到该游戏的「未分类」
@@ -299,6 +431,16 @@ def _worker(image_root: Path, leaves):
                     _state["errors"].append(f"{src.name}: {e}")
                 _log(f"单张失败 {src}:\n{traceback.format_exc()}")
 
+        # 下载目录跑完，再把命名规则应用到全库（自动分类按钮随时点都能对齐规则）
+        with _lock:
+            _state["phase"] = "rules"
+            _state["message"] = "正在按命名规则整理图库…"
+        gallery_moved = _apply_rules_to_gallery(image_root, name_rules, moved_rows, dedup_rows)
+        if gallery_moved:
+            with _lock:
+                # 图库内部移动不计入「从下载目录搬进来」的 moved，单独记在 ruled 里
+                _state["ruled"] += gallery_moved
+
         # 统一清重复：目标已有同名文件的，把 douyin_images 里那份删掉（废纸篓优先）
         if dedup_rows:
             _purge_duplicates(dedup_rows)
@@ -316,7 +458,7 @@ def _worker(image_root: Path, leaves):
         with _lock:
             stopped = _state["stopRequested"]
             summary = (f"{'已停止' if stopped else '完成'} · 扫描 {_state['done']} 张 / "
-                       f"移动 {_state['moved']} 张（未分类 {_state['uncat']} 张）/ "
+                       f"移动 {_state['moved']} 张（未分类 {_state['uncat']} 张，命名规则 {_state['ruled']} 张）/ "
                        f"清理重复 {_state['deduped']} 张 / 跳过 {_state['skipped']} 张 / "
                        f"重名歧义 {_state['ambiguous']} 张")
             _state.update({
